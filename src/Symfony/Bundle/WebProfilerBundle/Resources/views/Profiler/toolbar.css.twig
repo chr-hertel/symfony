@@ -46,6 +46,70 @@
     --sf-toolbar-green-900: #030404;
 }
 
+{# the drawer is not modal and stays below the toolbar, so the toolbar can switch panels #}
+.sf-profiler-drawer {
+    background: #fff;
+    border: 0;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0);
+    box-sizing: border-box;
+    flex-direction: column;
+    height: 100%;
+    inset: 0 0 0 auto;
+    margin: 0;
+    max-height: none;
+    max-width: 100%;
+    padding: 0 0 36px;
+    position: fixed;
+    transform: translateX(100%);
+    transition: transform .25s ease-out, box-shadow .25s, display .25s allow-discrete;
+    width: min(1100px, 85vw);
+    z-index: 99998;
+}
+.sf-profiler-drawer.sf-profiler-drawer-dark {
+    background: #262626;
+}
+.sf-profiler-drawer[open] {
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .4);
+    display: flex;
+    transform: none;
+}
+@starting-style {
+    .sf-profiler-drawer[open] {
+        box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0);
+        transform: translateX(100%);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sf-profiler-drawer {
+        transition: none;
+    }
+}
+.sf-profiler-drawer-resizer {
+    bottom: 0;
+    cursor: ew-resize;
+    left: 0;
+    position: absolute;
+    top: 0;
+    touch-action: none;
+    width: 6px;
+    z-index: 1;
+}
+.sf-profiler-drawer-resizer:hover,
+.sf-profiler-drawer-resizer:focus-visible,
+.sf-profiler-drawer-resizing .sf-profiler-drawer-resizer {
+    background: #737373;
+    outline: none;
+}
+.sf-profiler-drawer-resizing iframe {
+    pointer-events: none;
+}
+.sf-profiler-drawer iframe {
+    background: transparent;
+    border: 0;
+    flex: 1;
+    width: 100%;
+}
+
 .sf-toolbar-clearer {
     clear: both;
     height: 36px;

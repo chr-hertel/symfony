@@ -125,6 +125,32 @@ class ProfilerControllerTest extends WebTestCase
         $this->assertSame('_', $crawler->filter('.metrics .metric .value')->eq(0)->text());
     }
 
+    public function testPanelActionWithEmbedRendersOnlyThePanel()
+    {
+        $kernel = new WebProfilerBundleKernel();
+        $client = new KernelBrowser($kernel);
+
+        $client->request('GET', '/');
+        $crawler = $client->request('GET', '/_profiler/latest?panel=router');
+
+        $this->assertCount(1, $crawler->filter('#header'));
+        $this->assertCount(1, $crawler->filter('#sidebar'));
+        $this->assertCount(0, $crawler->filter('base'));
+
+        $crawler = $client->request('GET', '/_profiler/latest?panel=router&embed=1');
+
+        $this->assertSame('_', $crawler->filter('#collector-content .metrics .metric .value')->eq(0)->text());
+        $this->assertCount(0, $crawler->filter('#header'));
+        $this->assertCount(0, $crawler->filter('#summary'));
+        $this->assertCount(0, $crawler->filter('#sidebar'));
+        $this->assertSame('_top', $crawler->filter('head base')->attr('target'));
+
+        $this->assertSame('Routing', $crawler->filter('#embedded-header [popovertarget="embedded-menu"] strong')->text());
+        $menuLink = $crawler->filter('#embedded-menu #menu-profiler li.router.selected a');
+        $this->assertSame('_self', $menuLink->attr('target'));
+        $this->assertStringContainsString('embed=1', $menuLink->attr('href'));
+    }
+
     #[DataProvider('provideRefererLinks')]
     public function testPanelActionLinksToHttpRefererOnly(string $referer, bool $isLinked)
     {

@@ -1,7 +1,56 @@
 {% extends '@WebProfiler/Profiler/base.html.twig' %}
 
+{# embedded panels are shown without the profiler chrome, e.g. in the web debug toolbar drawer #}
+{% set embedded = request is defined and request.query.getBoolean('embed') %}
+
+{% block head %}
+    {% if embedded %}
+        <base target="_top">
+    {% endif %}
+    {{ parent() }}
+{% endblock %}
+
 {% block body %}
+    {% if embedded %}
+        {% set full_profiler_url = path('_profiler', request.query.all|filter((value, key) => 'embed' != key)|merge({token: token|default('latest')})) %}
+        <header id="embedded-header">
+            <h1><a href="{{ path('_profiler_home') }}"><span aria-hidden="true">{{ source('@WebProfiler/Icon/symfony.svg') }}</span> <span class="embedded-wide">Symfony Profiler</span></a></h1>
+            {% if profile is defined and profile %}
+                {% set status_code = profile.statusCode|default(0) %}
+                <p class="embedded-request">
+                    {% if status_code %}<span class="badge {{ status_code > 399 ? 'badge-danger' : status_code > 299 ? 'badge-warning' : 'badge-success' }}">{{ status_code }}</span>{% endif %}
+                    {{ profile.method }} <span title="{{ profile.url }}">{{ profile.url }}</span>
+                </p>
+            {% endif %}
+            {% if templates is defined and templates[panel] is defined and block('menu', templates[panel]) is defined %}
+                {# the toggle shows the menu item of the current panel, the popover lists the same menu items as the sidebar #}
+                <button type="button" class="btn btn-sm embedded-menu-toggle" popovertarget="embedded-menu" aria-label="Panels">
+                    {% with {collector: profile.getcollector(panel), profiler_markup_version: profiler_markup_version} %}
+                        {{- block('menu', templates[panel]) -}}
+                    {% endwith %}
+                    {{ source('@WebProfiler/Icon/chevron-down.svg') }}
+                </button>
+                <div id="embedded-menu" popover>
+                    {{ block('profiler_menu') }}
+                </div>
+                <script{% if csp_script_nonce is defined and csp_script_nonce %} nonce="{{ csp_script_nonce }}"{% endif %}>
+                    document.getElementById('embedded-menu').addEventListener('click', function (event) {
+                        var link = event.target.closest('a[target="_self"]');
+                        if (link && 0 === event.button && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+                            /* switching panels doesn't add entries to the browser history */
+                            event.preventDefault();
+                            location.replace(link.href);
+                        }
+                    });
+                </script>
+            {% endif %}
+            <a class="btn btn-sm" href="{{ full_profiler_url }}">Open<span class="embedded-wide"> full profiler</span></a>
+            <button type="button" class="btn btn-sm" data-embedded-close>{{ source('@WebProfiler/Icon/close.svg') }} <span class="visually-hidden">Close</span></button>
+        </header>
+    {% endif %}
+
     <div class="container">
+        {% if not embedded %}
         {{ include('@WebProfiler/Profiler/header.html.twig', {profile_type: profile_type}, with_context: false) }}
 
         <div id="summary">
@@ -19,9 +68,11 @@
             {% endif %}
         {% endblock %}
     </div>
+        {% endif %}
 
         <div id="content">
             <main id="main">
+                {% if not embedded %}
                 <div id="sidebar">
                     {% block sidebar %}
                         <div id="sidebar-contents">
@@ -34,6 +85,7 @@
                                 {% endblock sidebar_shortcuts_links %}
                             </div>
 
+                            {% block profiler_menu %}
                             {% if templates is defined %}
                                 <nav aria-label="Profiler menu">
                                 <ul id="menu-profiler">
@@ -53,18 +105,20 @@
                                         {%- endset %}
                                         {% if menu is not empty %}
                                             <li class="{{ name }} {{ name == panel ? 'selected' }}">
-                                                <a href="{{ path('_profiler', {token: token, panel: name, type: profile_type}) }}"{{ name == panel ? ' aria-current="page"' }}>{{ menu|raw }}</a>
+                                                <a href="{{ path('_profiler', {token: token, panel: name, type: profile_type}|merge(embedded ? {embed: 1} : {})) }}"{{ embedded ? ' target="_self"' }}{{ name == panel ? ' aria-current="page"' }}>{{ menu|raw }}</a>
                                             </li>
                                         {% endif %}
                                     {% endfor %}
                                 </ul>
                                 </nav>
                             {% endif %}
+                            {% endblock profiler_menu %}
                         </div>
 
                         {{ include('@WebProfiler/Profiler/settings.html.twig') }}
                     {% endblock sidebar %}
                 </div>
+                {% endif %}
 
                 <div id="collector-wrapper">
                     <div id="collector-content">

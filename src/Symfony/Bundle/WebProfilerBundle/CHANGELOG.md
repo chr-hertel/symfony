@@ -4,6 +4,8 @@ CHANGELOG
 8.3
 ---
 
+ * Open profiler panels in a drawer when clicking on the web debug toolbar
+ * Add `embed` query parameter to render a profiler panel without the profiler layout
  * Show the type extensions applied to each form in the Form panel
  * Allow selecting multiple HTTP methods in the profiler search form
  * Add a Theme tab to the Form panel, listing the candidate blocks of each form part, the block rendered and the template defining it

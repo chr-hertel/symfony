@@ -56,6 +56,116 @@
 
                 var toolbarLoadAborter = null;
 
+                /* Profiler links of the toolbar open the panel in a drawer, without leaving the page */
+                var profilerHome = '{{ url('_profiler_home')|e('js') }}';
+                var profilerDrawer = null;
+
+                var openProfilerDrawer = function(url) {
+                    if (!profilerDrawer || !profilerDrawer.isConnected) {
+                        profilerDrawer = document.createElement('dialog');
+                        profilerDrawer.className = 'sf-profiler-drawer';
+                        profilerDrawer.setAttribute('aria-label', 'Symfony Profiler');
+                        profilerDrawer.innerHTML = '<iframe title="Symfony Profiler"></iframe><div class="sf-profiler-drawer-resizer" role="separator" aria-orientation="vertical" aria-label="Resize" tabindex="0"></div>';
+                        document.body.appendChild(profilerDrawer);
+
+                        var drawer = profilerDrawer;
+                        var frame = drawer.querySelector('iframe');
+
+                        /* the drawer is resized by dragging its left edge, or with the arrow keys */
+                        var resizer = drawer.querySelector('.sf-profiler-drawer-resizer');
+                        var resize = function(width) {
+                            width = Math.round(Math.max(320, Math.min(width, window.innerWidth)));
+                            drawer.style.width = width + 'px';
+                            setPreference('drawer/width', width);
+                        };
+                        if (getPreference('drawer/width')) {
+                            drawer.style.width = getPreference('drawer/width') + 'px';
+                        }
+                        addEventListener(resizer, 'pointerdown', function(event) {
+                            event.preventDefault();
+                            resizer.setPointerCapture(event.pointerId);
+                            addClass(drawer, 'sf-profiler-drawer-resizing');
+                        });
+                        addEventListener(resizer, 'pointermove', function(event) {
+                            if (resizer.hasPointerCapture(event.pointerId)) {
+                                resize(window.innerWidth - event.clientX);
+                            }
+                        });
+                        addEventListener(resizer, 'lostpointercapture', function() {
+                            removeClass(drawer, 'sf-profiler-drawer-resizing');
+                        });
+                        addEventListener(resizer, 'keydown', function(event) {
+                            if ('ArrowLeft' === event.key || 'ArrowRight' === event.key) {
+                                event.preventDefault();
+                                resize(drawer.offsetWidth + ('ArrowLeft' === event.key ? 50 : -50));
+                            }
+                        });
+                        /* the header of embedded panels has a close button, and Escape doesn't reach the page while the focus is inside the frame */
+                        addEventListener(frame, 'load', function() {
+                            addEventListener(frame.contentWindow, 'keydown', function(event) {
+                                /* Escape closes the menu of the embedded panel first */
+                                if ('Escape' === event.key && !event.defaultPrevented && !frame.contentDocument.querySelector(':popover-open')) {
+                                    drawer.close();
+                                }
+                            });
+                            var closeButton = frame.contentDocument.querySelector('[data-embedded-close]');
+                            if (closeButton) {
+                                addEventListener(closeButton, 'click', function() { drawer.close(); });
+                            }
+                        });
+                    }
+
+                    var embedUrl = new URL(url);
+                    embedUrl.searchParams.set('embed', '1');
+
+                    frame = profilerDrawer.querySelector('iframe');
+                    /* the drawer may have navigated to another panel since */
+                    if (frame.contentWindow.location.href !== embedUrl.href) {
+                        frame.contentWindow.location.replace(embedUrl.href);
+                    }
+                    if (!profilerDrawer.open) {
+                        /* the drawer has the background of the profiler theme, so nothing flashes while a panel loads */
+                        var theme = getPreference('theme');
+                        profilerDrawer.classList.toggle('sf-profiler-drawer-dark', 'theme-dark' === theme || ('theme-light' !== theme && window.matchMedia('(prefers-color-scheme: dark)').matches));
+                        profilerDrawer.show();
+                    }
+                };
+
+                if (typeof HTMLDialogElement === 'function') {
+                    addEventListener(document, 'click', function(event) {
+                        if (event.defaultPrevented || 0 !== event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+                            return;
+                        }
+
+                        var link = event.target.closest('.sf-toolbar a[href]');
+                        if (!link || (link.target && '_self' !== link.target) || 0 !== link.href.indexOf(profilerHome)) {
+                            return;
+                        }
+
+                        event.preventDefault();
+                        /* a double click opens the full profiler page */
+                        if (event.detail > 1) {
+                            window.location.assign(link.href);
+
+                            return;
+                        }
+                        openProfilerDrawer(link.href);
+                    });
+                    /* the drawer isn't modal: clicks outside of it and Escape close it, like a backdrop would */
+                    addEventListener(document, 'click', function(event) {
+                        if (profilerDrawer && profilerDrawer.open && !event.target.closest('.sf-profiler-drawer, .sf-toolbar')) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            profilerDrawer.close();
+                        }
+                    }, true);
+                    addEventListener(document, 'keydown', function(event) {
+                        if ('Escape' === event.key && !event.defaultPrevented && profilerDrawer && profilerDrawer.open) {
+                            profilerDrawer.close();
+                        }
+                    });
+                }
+
                 var request = function(url, onSuccess, onError, payload, options, tries) {
                     url = new URL(url);
                     url.searchParams.set('XDEBUG_IGNORE', '1');
